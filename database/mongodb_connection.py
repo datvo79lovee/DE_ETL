@@ -27,13 +27,14 @@ class MongoDBConnect:
             raise Exception(f'Failed to connect MongoDB: {e}')
 
     def close(self):
-        if self.client:
+        if self.client is not None:
             self.client.close()
             self.client = None
             self.db = None
 
     def __enter__(self):
-        return self.connect()
+        self.connect()
+        return self
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.close()

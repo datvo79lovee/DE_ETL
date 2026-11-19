@@ -1,8 +1,6 @@
 import mysql.connector
 from mysql.connector import Error
 
-
-
 class MySQLConnect:
     def __init__(self, config):
         self.config = config
@@ -26,10 +24,9 @@ class MySQLConnect:
             self.cursor.close()
             self.cursor = None
 
-        if self.connection is not None:
-            if self.connection.is_connected():
-                self.connection.close()
-                print("---------Closed MYSQL------------")
+        if self.connection is not None and self.connection.is_connected():
+            self.connection.close()
+            print("---------Closed MYSQL------------")
 
             self.connection = None
 

@@ -1,7 +1,6 @@
-import collections
-
+from pathlib import  Path
 from pymongo import ASCENDING
-
+from mysql.connector import Error
 
 def create_mongodb_schema(db):
     schemas = {
@@ -154,3 +153,56 @@ def validate_mongo_schema(db):
     else:
         print("Validation failed: No users found")
         return False
+
+#MySQL
+SQL_FILE_PATH = Path('../sql/schema.sql')
+
+def create_mysql_db(connection, cursor, db_name):
+    cursor.execute(f'DROP DATABASE IF EXISTS {db_name}')
+    try:
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {db_name}")
+        print(f"Database {db_name} created")
+        with open(SQL_FILE_PATH, 'r') as file:
+            sql_script = file.read()
+        sql_command = [cmd.strip() for cmd in sql_script.split(';') if cmd.strip()]
+        for cmd in sql_command:
+            cursor.execute(cmd)
+            print(f'------Executed MYSQL commands-----')
+        connection.commit()
+    except Error as e:
+        connection.rollback()
+        raise Exception(f'-----Failed to create MySQL Schema: {e}-----') from e
+
+
+def validate_mysql_schema(cursor):
+    try:
+        cursor.execute("SHOW TABLES")
+        tables = [row[0] for row in cursor.fetchall()]
+        print("Tables:", tables)
+
+        required_tables = [
+            'github_events',
+            'github_fork_events',
+            'github_organizations',
+            'github_repositories',
+            'github_users'
+            # ,'abc' neu muon kiem tra sai
+        ]
+
+        for table in required_tables:
+            if table not in tables:
+                raise ValueError(f"Table does not exist: {table}")
+
+        cursor.execute("SELECT * FROM github_users")
+        users = cursor.fetchall()
+
+        if not users:
+            raise ValueError("Table github_users is empty")
+        else:
+            print("Users:", users)
+
+        print('-----Validated schema in MySQL')
+
+
+    except Error as e:
+        raise Exception(f"MySQL error: {e}") from e
