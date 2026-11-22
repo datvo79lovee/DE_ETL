@@ -173,7 +173,6 @@ def create_mysql_db(connection, cursor, db_name):
         connection.rollback()
         raise Exception(f'-----Failed to create MySQL Schema: {e}-----') from e
 
-
 def validate_mysql_schema(cursor):
     try:
         cursor.execute("SHOW TABLES")
@@ -206,3 +205,28 @@ def validate_mysql_schema(cursor):
 
     except Error as e:
         raise Exception(f"MySQL error: {e}") from e
+
+def create_redis_schema(client):
+
+    try:
+        client.flushdb() #drop db
+        client.set('user:1:login', 'GoogleCodeExporter')
+        client.set('user:1:gravatar_id', '')
+        client.set('user:1:avatar_url', 'https://avatars.githubusercontent.com/u/9614759?')
+        client.set('user:1:api_url', 'https://api.github.com/users/GoogleCodeExporter')
+        client.sadd('user_id', 'user:1')
+        print('------Added data into Redis--------')
+
+    except Error as e:
+        raise  Exception(f'------Failed to add data to Redis: {e}') from e
+
+def validate_redis_schema(client):
+
+    check = 'user:1:login'
+    if not client.get(check) ==  'GoogleCodeExporter':
+        raise ValueError('-----Value login not found in Redis-----')
+
+    if not client.sismember('user_id', 'user:1'):
+        return ValueError('-----User not set in Redis-----')
+
+    print('------Validated schema in Redis------')

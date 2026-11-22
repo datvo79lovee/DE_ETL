@@ -1,11 +1,13 @@
 from dataclasses import asdict
 from bson import Int64
+from database import redis_connection
 from database.schema_manager import validate_mongo_schema, create_mongodb_schema
 from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
 from database.schema_manager import create_mysql_db, validate_mysql_schema
-from config.database_config import get_database_config
-
+from config.database_config import get_database_config, RedisConfig
+from database.redis_connection import RedisConnect
+from database.schema_manager import create_redis_schema, validate_redis_schema
 def main(config):
     #MongoDB
     mongoConfig = config['mongodb']
@@ -39,7 +41,7 @@ def main(config):
         cursor = mysql_client.cursor
         create_mysql_db(conn,cursor, db_name)
 
-        sql = '''INSERT INTO github_users (id, login, gravatar_id, avatar_url, api_url, html_url, user_type, site_admin) 
+        sql = '''INSERT INTO github_users (id, login, gravatar_id, avatar_url, api_url, html_url, user_type, site_admin)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)'''
 
         values = (1, 'datvo79lovee', None, 'https://example.com/avatar.png',
@@ -50,6 +52,15 @@ def main(config):
         print(f'-----Insserted data to table in MySQl')
 
         validate_mysql_schema(cursor)
+
+    #Redis
+    redisConfig = config['redis']
+
+    with RedisConnect(redisConfig.host, redisConfig.port, redisConfig.user, redisConfig.password, redisConfig.database
+    ) as redis_client:
+        create_redis_schema(redis_client.connect())
+        validate_redis_schema(redis_client.connect())
+
 
 if __name__ == '__main__':
     config = get_database_config()
