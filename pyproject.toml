@@ -6,7 +6,7 @@ dependencies = [
     "dotenv>=0.9.9",
     "mysql-connector-python>=26.10.0",
     "pymongo>=4.19.0",
-    "pyspark",
+    "pyspark==3.5.9",
     "redis>=8.1.0",
     "typing>=3.10.0.0",
 ]
