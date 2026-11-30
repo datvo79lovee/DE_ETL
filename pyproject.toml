@@ -10,3 +10,13 @@ dependencies = [
     "redis>=8.1.0",
     "typing>=3.10.0.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+[tool.ruff]
+exclude = [".venv", ".idea"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]

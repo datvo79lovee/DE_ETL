@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy code
+        uses: actions/checkout@v4
+
+      - name: Cài uv và Python 3.12
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cài thư viện
+        run: uv sync --locked
+
+      - name: Lint bằng ruff
+        run: uv run ruff check .
+
+      - name: Kiểm tra biên dịch
+        run: uv run python -m compileall -q config database src

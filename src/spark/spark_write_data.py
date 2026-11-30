@@ -3,7 +3,6 @@ from pyspark.sql import DataFrame
 from typing import Dict
 import os
 from config.database_config import DatabaseConfig
-from database.mysql_connection import MySQLConnect
 
 class SparkWriteData:
     def __init__(self, run, db_config):

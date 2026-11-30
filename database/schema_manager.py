@@ -167,7 +167,7 @@ def create_mysql_db(connection, cursor, db_name):
         sql_command = [cmd.strip() for cmd in sql_script.split(';') if cmd.strip()]
         for cmd in sql_command:
             cursor.execute(cmd)
-            print(f'------Executed MYSQL commands-----')
+            print('------Executed MYSQL commands-----')
         connection.commit()
     except Error as e:
         connection.rollback()

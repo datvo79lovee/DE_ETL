@@ -53,11 +53,11 @@ def main():
     ).filter(col('id').isNotNull()).dropDuplicates(['id'])
     # dfActor.show(truncate=False)
 
-    dfRepository = df.select(
-        col('repo.id').alias('repo_id'),
-        col('repo.name').alias('repo_name'),
-        col('repo.url').alias('repo_url')
-    )
+    # dfRepository = df.select(
+    #     col('repo.id').alias('repo_id'),
+    #     col('repo.name').alias('repo_name'),
+    #     col('repo.url').alias('repo_url')
+    # )
     # print(dfActor.filter(col('id').isNull()).count()) 1
     # dfRepository.show(truncate=False)
     # df.show()

@@ -2,7 +2,7 @@
 from dotenv import load_dotenv
 from typing import Dict, Optional
 import os
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 
 @dataclass
