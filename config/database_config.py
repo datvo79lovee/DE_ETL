@@ -1,8 +1,9 @@
 
 from dotenv import load_dotenv
-from typing import Dict
+from typing import Dict, Optional
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
+
 
 @dataclass
 class DatabaseConfig:
@@ -15,6 +16,8 @@ class DatabaseConfig:
 class MongoDBConfig(DatabaseConfig):
     uri: str
     db_name: str
+    jar_path : Optional[str]
+    collection : str
 
 @dataclass
 class MySQLConfig(DatabaseConfig):
@@ -23,6 +26,8 @@ class MySQLConfig(DatabaseConfig):
     user: str
     password: str
     database: str
+    jar_path : Optional[str]
+    table : str
 
 @dataclass
 class RedisConfig(DatabaseConfig):
@@ -31,7 +36,8 @@ class RedisConfig(DatabaseConfig):
     user: str
     password: str
     database: str
-
+    jar_path : Optional[str]
+    key_col : str
 def get_database_config() -> Dict[str, DatabaseConfig]:
 
     load_dotenv()
@@ -39,7 +45,9 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
     config = {
         'mongodb': MongoDBConfig(**{
             'uri' : os.getenv('MONGO_URI'),
-            'db_name' : os.getenv('MONGO_DB_NAME')
+            'db_name' : os.getenv('MONGO_DB_NAME'),
+            'jar_path': os.getenv('MONGO_JAR_PATH'),
+            'collection' : None
         }),
 
         'mysql': MySQLConfig(**{
@@ -47,7 +55,9 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
             'port' : os.getenv('MYSQL_PORT'),
             'user' : os.getenv('MYSQL_USER'),
             'password' : os.getenv('MYSQL_PASSWORD'),
-            'database' : os.getenv('MYSQL_DATABASE')
+            'database' : os.getenv('MYSQL_DATABASE'),
+            'jar_path': os.getenv('MYSQL_JAR_PATH'),
+            'table': 'github_users'
     }),
 
         'redis': RedisConfig(**{
@@ -55,13 +65,50 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
             'port' : os.getenv('REDIS_PORT'),
             'user' : os.getenv('REDIS_USER'),
             'password' :  os.getenv('REDIS_PASSWORD'),
-            'database' : os.getenv('REDIS_DB')
+            'database' : os.getenv('REDIS_DB'),
+            'jar_path': os.getenv('REDIS_JAR_PATH'),
+            'key_col': None
     })
         }
 
-    for key, val in config.items():
-            val.validate()
+    # for key, val in config.items():
+    #         val.validate()
 
     return config
 
-get_database_config()
+def get_spark_config()-> Dict:
+    db_config = get_database_config()
+    """
+                df.write\
+            .format('jdbc')\
+            .option('dbtable', table_name)\
+            .option('url', jdbc_url)\
+            .option('user', config['user'])\
+            .option('password', config['password'])\
+            .mode(mode)\
+            .save()
+    """
+
+    return{
+        'mysql':{
+            'table': db_config['mysql'].table,
+            'jdbc_url': f'jdbc:mysql://{db_config['mysql'].host}:{db_config['mysql'].port}/{db_config['mysql'].database}',
+            'config': {
+                'host': db_config['mysql'].host,
+                'port': db_config['mysql'].port,
+                'user': db_config['mysql'].user,
+                'password': db_config['mysql'].password,
+                'database': db_config['mysql'].database
+            }
+        },
+        'mongodb':{
+
+        },
+
+        'redis':{
+
+        }
+    }
+
+# if __name__ == "__main__":
+    # print(get_spark_config())
