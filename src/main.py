@@ -1,11 +1,10 @@
 from dataclasses import asdict
 from bson import Int64
-from database import redis_connection
 from database.schema_manager import validate_mongo_schema, create_mongodb_schema
 from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
 from database.schema_manager import create_mysql_db, validate_mysql_schema
-from config.database_config import get_database_config, RedisConfig
+from config.database_config import get_database_config
 from database.redis_connection import RedisConnect
 from database.schema_manager import create_redis_schema, validate_redis_schema
 def main(config):
@@ -49,7 +48,7 @@ def main(config):
 
         cursor.execute(sql, values)
         conn.commit()
-        print(f'-----Insserted data to table in MySQl')
+        print('-----Insserted data to table in MySQl')
 
         validate_mysql_schema(cursor)
 

@@ -1,6 +1,5 @@
 from pyspark.sql import SparkSession
 from typing import Dict, List, Optional
-from config.database_config import get_database_config
 import os
 
 class SparkConnect:
