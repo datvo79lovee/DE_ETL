@@ -1,5 +1,6 @@
 from pyspark.sql import SparkSession
 from typing import Dict, List, Optional
+from config.database_config import get_database_config
 import os
 
 class SparkConnect:
@@ -17,7 +18,7 @@ class SparkConnect:
                  ):
 
         self.app_name = app_name
-        self.spark = self.create_spark_session(master_url, executor_memory, executor_cores, num_executors, driver_memory, jars, spark_conf, log_level)
+        self.run = self.create_spark_session(master_url, executor_memory, executor_cores, num_executors, driver_memory, jars, spark_conf, log_level)
 
     def create_spark_session(self,
             # app_name: str,
@@ -44,7 +45,7 @@ class SparkConnect:
 
         if driver_memory:
             builder.config('spark.driver.memory', driver_memory)
-
+    #D:\DE_ETL_102\lib\mysql-connector-j-26.10.0.jar
         if jars:
             jars_path = ','.join([os.path.abspath(jar) for jar in jars])
             builder.config('spark.jars', jars_path)
@@ -62,7 +63,8 @@ class SparkConnect:
         return spark
 
     def stop(self):
-        if self.spark is not None:
-            self.spark.stop()
-            self.spark = None
+        if self.run is not None:
+            self.run.stop()
+            self.run = None
             print('------Stopped Spark Session------')
+
