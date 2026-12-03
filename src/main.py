@@ -31,9 +31,11 @@ def main(config):
 
 
     #MySQL
-    mysqlConfig = asdict(config['mysql'])
-
-    db_name = mysqlConfig.pop('database')
+    mysqlConfig = {
+        k: v for k, v in asdict(config['mysql']).items()\
+        if k in ('host', 'port', 'user', 'password')
+                   }
+    db_name = config['mysql'].database
 
     with MySQLConnect(mysqlConfig) as mysql_client:
         conn = mysql_client.connection
