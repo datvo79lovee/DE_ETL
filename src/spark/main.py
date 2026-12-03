@@ -2,7 +2,7 @@ from pyspark.sql.functions import col
 from config.database_config import get_database_config, get_spark_config
 from config.spark_config import SparkConnect
 from spark_write_data import SparkWriteData
-from spark.schema import get_schema
+from config.schemas import get_spark_schema
 from pathlib import Path
 
 
@@ -16,7 +16,7 @@ def main():
     jars_file = [
         db_configs['mysql'].jar_path,
         db_configs['mongodb'].jar_path,
-        db_configs['redis'].jar_path,
+        # db_configs['redis'].jar_path,
 
     ]
 
@@ -39,7 +39,7 @@ def main():
     )
 
 
-    schemaFile = get_schema()
+    schemaFile = get_spark_schema()
     df = spark_conn.run.read.schema(schemaFile).json(str(data_path))
     # df.printSchema()
     # df.show()
@@ -61,6 +61,7 @@ def main():
     # print(dfActor.filter(col('id').isNull()).count()) 1
     # dfRepository.show(truncate=False)
     # df.show()
+    print(dfActor.count())
 
     spark_config = get_spark_config()
     # # print(spark_config)
