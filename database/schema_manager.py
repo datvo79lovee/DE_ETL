@@ -1,68 +1,13 @@
-from pathlib import  Path
 from pymongo import ASCENDING
 from mysql.connector import Error
+from config.schemas import get_mongo_schema, get_mysql_schema
+
+def mongo_pk_field(collection_name):
+    # Trường đóng vai PRIMARY KEY (có unique index) của từng collection
+    return "event_id" if collection_name == "github_fork_events" else "id"
 
 def create_mongodb_schema(db):
-    schemas = {
-        "github_users": {
-            "id": "long",
-            "login": "string",
-            "gravatar_id": "string",
-            "avatar_url": "string",
-            "api_url": "string",
-            "html_url": "string",
-            "user_type": "string",
-            "site_admin": "bool"
-        },
-
-        "github_organizations": {
-            "id": "long",
-            "login": "string",
-            "gravatar_id": "string",
-            "avatar_url": "string",
-            "api_url": "string"
-        },
-
-        "github_repositories": {
-            "id": "long",
-            "name": "string",
-            "full_name": "string",
-            "owner_id": "long",
-            "owner_type": "string",
-            "description": "string",
-            "api_url": "string",
-            "html_url": "string",
-            "clone_url": "string",
-            "language": "string",
-            "is_fork": "bool",
-            "is_private": "bool",
-            "is_public": "bool",
-            "default_branch": "string",
-            "repo_size": "int",
-            "stargazers_count": "int",
-            "watchers_count": "int",
-            "forks_count": "int",
-            "open_issues_count": "int",
-            "created_at": "date",
-            "updated_at": "date",
-            "pushed_at": "date"
-        },
-
-        "github_events": {
-            "id": "long",
-            "event_type": "string",
-            "actor_id": "long",
-            "repo_id": "long",
-            "org_id": "long",
-            "is_public": "bool",
-            "created_at": "date"
-        },
-
-        "github_fork_events": {
-            "event_id": "long",
-            "forkee_id": "long"
-        }
-    }
+    schemas = get_mongo_schema()
 
     for collection_name, fields in schemas.items():
         #collection_name: github_fork_events
@@ -133,11 +78,7 @@ def create_mongodb_schema(db):
             print(f"Updated: {collection_name}")
 
         # Mô phỏng PRIMARY KEY bằng unique index
-        pk_field = (
-            "event_id"
-            if collection_name == "github_fork_events"
-            else "id"
-        )
+        pk_field = mongo_pk_field(collection_name)
 
         db[collection_name].create_index(
             [(pk_field, ASCENDING)],
@@ -145,24 +86,35 @@ def create_mongodb_schema(db):
         )
 
 def validate_mongo_schema(db):
-    user = db["github_users"].find_one()
+    # Kiểm tra cấu trúc (collection, validator, unique index), không kiểm tra dữ liệu:
+    # collection rỗng ngay sau khi tạo schema là hợp lệ.
+    existing = db.list_collection_names()
 
-    if user is not None:
-        print("Validation passed:", user)
-        return True
-    else:
-        print("Validation failed: No users found")
-        return False
+    for collection_name in get_mongo_schema():
+        if collection_name not in existing:
+            raise ValueError(f"MongoDB collection does not exist: {collection_name}")
+
+        options = db[collection_name].options()
+        if "$jsonSchema" not in options.get("validator", {}):
+            raise ValueError(f"MongoDB collection has no $jsonSchema validator: {collection_name}")
+
+        pk_field = mongo_pk_field(collection_name)
+        has_unique_pk = any(
+            index.get("unique") and index["key"] == [(pk_field, ASCENDING)]
+            for index in db[collection_name].index_information().values()
+        )
+        if not has_unique_pk:
+            raise ValueError(f"MongoDB collection has no unique index on '{pk_field}': {collection_name}")
+
+    print('-----Validated schema in MongoDB-----')
 
 #MySQL
-SQL_FILE_PATH = Path('../sql/schema.sql')
-
 def create_mysql_db(connection, cursor, db_name):
     cursor.execute(f'DROP DATABASE IF EXISTS {db_name}')
     try:
         cursor.execute(f"CREATE DATABASE IF NOT EXISTS {db_name}")
         print(f"Database {db_name} created")
-        with open(SQL_FILE_PATH, 'r') as file:
+        with open(get_mysql_schema()['sql_file'], 'r') as file:
             sql_script = file.read()
         sql_command = [cmd.strip() for cmd in sql_script.split(';') if cmd.strip()]
         for cmd in sql_command:
@@ -179,26 +131,17 @@ def validate_mysql_schema(cursor):
         tables = [row[0] for row in cursor.fetchall()]
         print("Tables:", tables)
 
-        required_tables = [
-            'github_events',
-            'github_fork_events',
-            'github_organizations',
-            'github_repositories',
-            'github_users'
-            # ,'abc' neu muon kiem tra sai
-        ]
+        required_tables = get_mysql_schema()['tables']
 
         for table in required_tables:
             if table not in tables:
                 raise ValueError(f"Table does not exist: {table}")
 
-        cursor.execute("SELECT * FROM github_users")
-        users = cursor.fetchall()
-
-        if not users:
-            raise ValueError("Table github_users is empty")
-        else:
-            print("Users:", users)
+        # Kiểm tra cấu trúc thay vì dữ liệu: bảng rỗng ngay sau khi tạo là hợp lệ.
+        for table in required_tables:
+            cursor.execute(f"SHOW KEYS FROM {table} WHERE Key_name = 'PRIMARY'")
+            if not cursor.fetchall():
+                raise ValueError(f"Table has no PRIMARY KEY: {table}")
 
         print('-----Validated schema in MySQL')
 
@@ -210,23 +153,19 @@ def create_redis_schema(client):
 
     try:
         client.flushdb() #drop db
-        client.set('user:1:login', 'GoogleCodeExporter')
-        client.set('user:1:gravatar_id', '')
-        client.set('user:1:avatar_url', 'https://avatars.githubusercontent.com/u/9614759?')
-        client.set('user:1:api_url', 'https://api.github.com/users/GoogleCodeExporter')
-        client.sadd('user_id', 'user:1')
-        print('------Added data into Redis--------')
+        # client.set('user:1:login', 'GoogleCodeExporter')
+        # client.set('user:1:gravatar_id', '')
+        # client.set('user:1:avatar_url', 'https://avatars.githubusercontent.com/u/9614759?')
+        # client.set('user:1:api_url', 'https://api.github.com/users/GoogleCodeExporter')
+        # client.sadd('user_id', 'user:1')
+        # print('------Added data into Redis--------')
 
     except Error as e:
         raise  Exception(f'------Failed to add data to Redis: {e}') from e
 
 def validate_redis_schema(client):
-
-    check = 'user:1:login'
-    if not client.get(check) ==  'GoogleCodeExporter':
-        raise ValueError('-----Value login not found in Redis-----')
-
-    if not client.sismember('user_id', 'user:1'):
-        return ValueError('-----User not set in Redis-----')
+    # Redis không có schema: chỉ kiểm tra kết nối, không phụ thuộc dữ liệu seed.
+    if not client.ping():
+        raise ValueError('-----Cannot reach Redis-----')
 
     print('------Validated schema in Redis------')
