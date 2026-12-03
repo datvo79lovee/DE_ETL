@@ -47,7 +47,7 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
             'uri' : os.getenv('MONGO_URI'),
             'db_name' : os.getenv('MONGO_DB_NAME'),
             'jar_path': os.getenv('MONGO_JAR_PATH'),
-            'collection' : None
+            'collection' : 'github_users'
         }),
 
         'mysql': MySQLConfig(**{
@@ -102,7 +102,10 @@ def get_spark_config()-> Dict:
             }
         },
         'mongodb':{
-
+            'uri': db_config['mongodb'].uri,
+            'db_name': db_config['mongodb'].db_name,
+            'jar_path': db_config['mongodb'].jar_path,
+            'collection': db_config['mongodb'].collection
         },
 
         'redis':{
@@ -111,4 +114,4 @@ def get_spark_config()-> Dict:
     }
 
 # if __name__ == "__main__":
-    # print(get_spark_config())
+#     print(get_spark_config())
