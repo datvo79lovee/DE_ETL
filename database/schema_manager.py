@@ -8,9 +8,10 @@ def mongo_pk_field(collection_name):
 
 def create_mongodb_schema(db):
     schemas = get_mongo_schema()
+    existing_collections = set(db.list_collection_names())
+
     for collection_name, fields in schemas.items():
         #collection_name: github_fork_events
-        pk_field = mongo_pk_field(collection_name)
         required = (
             ['event_id', 'forkee_id'] if collection_name == 'github_fork_events' else ['id']
         )
@@ -21,27 +22,27 @@ def create_mongodb_schema(db):
                 properties[field]= {'bsonType': bson_type}
             else:
                 properties[field] = {'bsonType': [bson_type, 'null']}
-        '''
-        property =
-            {
-                "event_id": {
-                    "bsonType": ["long", "null"]
-                },
-                "forkee_id": {
-                    "bsonType": ["string", "null"]
-                }
-            }
-        '''
-
-        ''' 
-            "event_id": {
-                "bsonType": ["long", "null"]
-            }
-            sau
-            "event_id": {
-                "bsonType": "long"
-            }
-        '''
+        #
+        # property =
+        #     {
+        #         "event_id": {
+        #             "bsonType": ["long", "null"]
+        #         },
+        #         "forkee_id": {
+        #             "bsonType": ["string", "null"]
+        #         }
+        #     }
+        #
+        #
+        #
+        #     "event_id": {
+        #         "bsonType": ["long", "null"]
+        #     }
+        #     sau
+        #     "event_id": {
+        #         "bsonType": "long"
+        #     }
+        #
         validator = {
             '$jsonSchema': {
                 'bsonType': 'object',
@@ -49,14 +50,29 @@ def create_mongodb_schema(db):
                 'properties': properties
             }
         }
-
+        #
+        # options = {
+        #     "validator": {
+        #         "$jsonSchema": {
+        #             "bsonType": "object",
+        #             "required": ["id"],
+        #             "properties": {
+        #                 "id":         {"bsonType": "long"},
+        #                 "login":      {"bsonType": ["string", "null"]},
+        #                 "site_admin": {"bsonType": ["bool", "null"]},
+        #             },
+        #         }
+        #     },
+        #     "validationLevel": "strict",
+        #     "validationAction": "error",
+        # }
+        #
         options = {
             "validator": validator,
             "validationLevel": "strict", #Kiểm tra các document được insert hoặc update.
             "validationAction": "error" #Từ chối thao tác ghi nếu không đáp ứng validator.
         }
 
-        existing_collections = set(db.list_collection_names())
         if collection_name not in existing_collections:
             db.create_collection(collection_name, **options)
             print(f'Created: {collection_name}')
