@@ -8,15 +8,19 @@ def mongo_pk_field(collection_name):
 
 def create_mongodb_schema(db):
     schemas = get_mongo_schema()
-
     for collection_name, fields in schemas.items():
         #collection_name: github_fork_events
-        properties = {
-            field: {
-                "bsonType": [bson_type, "null"]
-            }
-            for field, bson_type in fields.items()
-        }
+        pk_field = mongo_pk_field(collection_name)
+        required = (
+            ['event_id', 'forkee_id'] if collection_name == 'github_fork_events' else ['id']
+        )
+
+        properties = {}
+        for field, bson_type in fields.items():
+            if field in required:
+                properties[field]= {'bsonType': bson_type}
+            else:
+                properties[field] = {'bsonType': [bson_type, 'null']}
         '''
         property =
             {
@@ -28,12 +32,6 @@ def create_mongodb_schema(db):
                 }
             }
         '''
-        # BIGINT PRIMARY KEY và NOT NULL
-        required = (
-            ["event_id", "forkee_id"]
-            if collection_name == "github_fork_events"
-            else ["id"]
-        )
 
         ''' 
             "event_id": {
@@ -44,16 +42,11 @@ def create_mongodb_schema(db):
                 "bsonType": "long"
             }
         '''
-        for field in required:
-            properties[field] = {
-                "bsonType": fields[field]
-            }
-
         validator = {
-            "$jsonSchema": {
-                "bsonType": "object",
-                "required": required,
-                "properties": properties
+            '$jsonSchema': {
+                'bsonType': 'object',
+                'required': required,
+                'properties': properties
             }
         }
 
@@ -63,19 +56,13 @@ def create_mongodb_schema(db):
             "validationAction": "error" #Từ chối thao tác ghi nếu không đáp ứng validator.
         }
 
-        if collection_name not in db.list_collection_names():
-            db.create_collection(
-                collection_name,
-                **options
-            )
-            print(f"Created: {collection_name}")
-
+        existing_collections = set(db.list_collection_names())
+        if collection_name not in existing_collections:
+            db.create_collection(collection_name, **options)
+            print(f'Created: {collection_name}')
         else:
-            db.command({
-                "collMod": collection_name,
-                **options
-            })
-            print(f"Updated: {collection_name}")
+            db.command({'collMod': collection_name, **options})
+            print(f'Updated: {collection_name}')
 
         # Mô phỏng PRIMARY KEY bằng unique index
         pk_field = mongo_pk_field(collection_name)
