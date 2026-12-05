@@ -1,10 +1,8 @@
 from pymongo import ASCENDING
 from mysql.connector import Error
-from config.schemas import get_mongo_schema, get_mysql_schema
+from config.schemas import get_mongo_schema, get_mysql_schema, mongo_pk_field
 
-def mongo_pk_field(collection_name):
-    # Trường đóng vai PRIMARY KEY (có unique index) của từng collection
-    return "event_id" if collection_name == "github_fork_events" else "id"
+
 
 def create_mongodb_schema(db):
     schemas = get_mongo_schema()

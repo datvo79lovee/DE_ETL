@@ -160,6 +160,8 @@ def get_mongo_schema():
         }
     }
 
+def mongo_pk_field(collection_name):
+    return "event_id" if collection_name == "github_fork_events" else "id"
 
 def get_mysql_schema():
     return {
