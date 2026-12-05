@@ -19,6 +19,7 @@ flowchart TB
 
     PROD["C · Producer Python<br/>đọc log theo seq,<br/>lưu watermark"]
     KAF{{"Kafka<br/>topic theo bảng, key = id"}}
+    SR["Schema Registry<br/>schema Avro, kiểm tra tương thích"]
     SS["D · Spark Structured Streaming<br/>checkpoint, foreachBatch"]
 
     MG[("MongoDB<br/>document theo id")]
@@ -33,8 +34,10 @@ flowchart TB
     SP -.->|"RUNNING, SUCCESS, FAILED"| CTL
     TBL -->|"B · trigger AFTER<br/>INSERT, UPDATE, DELETE"| LOG
     LOG --> PROD
-    PROD -->|"at-least-once"| KAF
+    PROD -->|"at-least-once,<br/>Avro kèm schema ID"| KAF
+    PROD -.->|"đăng ký schema"| SR
     KAF --> SS
+    SS -.->|"lấy schema theo ID"| SR
     SS -->|"upsert theo id"| MG
     SS -->|"ZADD, INCR"| RD
     SS -->|"append"| LK
@@ -47,7 +50,7 @@ flowchart TB
     classDef todo fill:#f1f3f5,stroke:#868e96,color:#343a40,stroke-dasharray:4 3
     class GH,SP,MG done
     class STG,TBL wip
-    class CTL,LOG,PROD,KAF,SS,RD,LK,TR,AF todo
+    class CTL,LOG,PROD,KAF,SR,SS,RD,LK,TR,AF todo
 ```
 
 Màu: xanh lá là đã chạy được, vàng là đang làm, xám nét đứt là kế hoạch.
@@ -58,8 +61,8 @@ Màu: xanh lá là đã chạy được, vàng là đang làm, xám nét đứt 
 | --- | --- | --- |
 | A | Spark nạp GH Archive theo giờ vào MySQL: staging + upsert, tham số `--hour`, bảng `etl_batch_control` | Đang làm (bảng `github_users`) |
 | B | Trigger trên MySQL ghi thay đổi vào `change_log`, chỉ ghi khi giá trị thật sự đổi | Kế hoạch |
-| C | Producer Python đọc `change_log` theo `seq`, gửi Kafka, lưu watermark | Kế hoạch |
-| D | Spark Structured Streaming đọc Kafka, upsert sang MongoDB, cập nhật Redis | Kế hoạch (upsert Mongo theo `id` đã có) |
+| C | Producer Python đọc `change_log` theo `seq`, đăng ký schema Avro với Schema Registry, gửi Kafka, lưu watermark | Kế hoạch |
+| D | Spark Structured Streaming đọc Kafka, lấy schema theo ID từ Schema Registry, upsert sang MongoDB, cập nhật Redis | Kế hoạch (upsert Mongo theo `id` đã có) |
 | E | Script đối soát số dòng giữa MySQL, Kafka và MongoDB | Kế hoạch |
 | F | Lakehouse: Iceberg trên MinIO, bronze/silver/gold, truy vấn bằng Trino | Kế hoạch |
 | G | Docker Compose cho toàn bộ hệ thống, Airflow lập lịch job batch | Kế hoạch |
@@ -69,6 +72,7 @@ Màu: xanh lá là đã chạy được, vàng là đang làm, xám nét đứt 
 - **Một nguồn sự thật.** Chỉ MySQL được coi là đúng. MongoDB, Redis và lake đều dựng lại được từ MySQL hoặc bằng cách phát lại Kafka. Khi số liệu lệch, MySQL là bên phân xử.
 - **Không ghi song song vào nhiều DB (dual write).** Nếu ghi MySQL thành công mà MongoDB lỗi, hai bên sẽ lệch nhau mà không ai biết. Vì vậy job batch chỉ ghi MySQL; các nơi khác nhận thay đổi qua Kafka.
 - **Bảng staging trong MySQL.** Spark JDBC chỉ biết INSERT, và ghi theo từng partition nên có thể dừng giữa chừng. Spark ghi vào bảng nháp, rồi một câu SQL duy nhất gộp sang bảng thật trong một transaction, nên bảng thật không bao giờ ở trạng thái ghi dở.
+- **Schema Registry giữ hợp đồng dữ liệu giữa producer và consumer.** Mỗi message chỉ mang schema ID thay vì cả schema. Khi sửa schema, registry kiểm tra tương thích (mặc định `BACKWARD`), nên consumer cũ không bị vỡ.
 - **Chạy lại không trùng (idempotent) ở mọi bước:**
     - Batch: upsert theo khóa chính.
     - Trigger: chỉ ghi log khi giá trị đổi.
@@ -77,4 +81,4 @@ Màu: xanh lá là đã chạy được, vàng là đang làm, xám nét đứt 
 
 ## Công nghệ
 
-PySpark 3.5 · MySQL 8.0 · MongoDB (Mongo Spark Connector 10.5) · Redis · Kafka · Iceberg trên MinIO · Trino · Airflow · Docker
+PySpark 3.5 · MySQL 8.0 · MongoDB (Mongo Spark Connector 10.5) · Redis · Kafka + Schema Registry (Avro) · Iceberg trên MinIO · Trino · Airflow · Docker

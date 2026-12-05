@@ -1,72 +1,73 @@
-from pyspark.sql.functions import col
-from config.database_config import get_database_config, get_spark_config
-from config.spark_config import SparkConnect
-from spark_write_data import SparkWriteData
-from config.schemas import get_spark_schema
 from pathlib import Path
 
+from pyspark.sql import DataFrame
+from pyspark.sql.functions import col
+
+from config.database_config import get_database_config, get_spark_config
+from config.schemas import get_spark_schema
+from config.spark_config import SparkConnect
+from spark_validate_data import add_marker, backfill_and_revalidate, split_missing, validate
+from spark_write_data import SparkWriteData
 
 ROOT = Path(__file__).resolve().parents[2]
 data_path = ROOT / 'data' / '2015-03-01-17.json'
-jar_path = ROOT / 'lib' / 'mysql-connector-j-26.10.0.jar'
 
-def main():
+# True: ghi dữ liệu trước khi validate (bảng đang trống).
+# False: chỉ đọc lại + validate + ghi bù (bảng đã có dữ liệu, append sẽ Duplicate entry).
+WRITE_FIRST = False
+
+
+def create_spark():
     db_configs = get_database_config()
-
-    jars_file = [
-        db_configs['mysql'].jar_path,
-        db_configs['mongodb'].jar_path,
-        # db_configs['redis'].jar_path,
-
-    ]
-
-    # spark_conf = {
-    #     'spark.jars.packages': (
-    #         'mysql:mysql-connector-java:26.10.0'
-    #     )
-    # }
-
-    spark_conn = SparkConnect(
-        app_name = '79lovee',
-        master_url = 'local[*]',
-        executor_memory = '2g',
-        executor_cores = 1,
-        num_executors = 1,
-        driver_memory = '2g',
-        jars = jars_file,
-        # spark_conf = spark_conf,
-        log_level = 'WARN' #ERROR, WARN, INFO, OFF
+    return SparkConnect(
+        app_name='79lovee',
+        master_url='local[*]',
+        executor_memory='2g',
+        executor_cores=1,
+        num_executors=1,
+        driver_memory='2g',
+        jars=[db_configs['mysql'].jar_path, db_configs['mongodb'].jar_path],
+        log_level='WARN',  # ERROR, WARN, INFO, OFF
     )
 
 
-    schemaFile = get_spark_schema()
-    df = spark_conn.run.read.schema(schemaFile).json(str(data_path))
-    # df.printSchema()
-    # df.show()
-
-    dfActor = df.select(
+def extract_actors(df: DataFrame) -> DataFrame:
+    return df.select(
         col('actor.id').alias('id'),
         col('actor.login').alias('login'),
         col('actor.gravatar_id').alias('gravatar_id'),
         col('actor.avatar_url').alias('avatar_url'),
         col('actor.url').alias('api_url'),
     ).filter(col('id').isNotNull()).dropDuplicates(['id'])
-    # dfActor.show(truncate=False)
 
-    # dfRepository = df.select(
-    #     col('repo.id').alias('repo_id'),
-    #     col('repo.name').alias('repo_name'),
-    #     col('repo.url').alias('repo_url')
-    # )
-    # print(dfActor.filter(col('id').isNull()).count()) 1
-    # dfRepository.show(truncate=False)
-    # df.show()
-    print(dfActor.count())
 
+def main():
+    spark_conn = create_spark()
     spark_config = get_spark_config()
-    # # print(spark_config)
-    df_write_table_Actor = SparkWriteData(spark_conn.run, spark_config)
-    df_write_table_Actor.write_all_db(dfActor)
+    mysql_config = spark_config['mysql']
+
+    df = spark_conn.run.read.schema(get_spark_schema()).json(str(data_path))
+    dfActor = extract_actors(df).cache()
+
+    writer = SparkWriteData(spark_conn.run, spark_config)
+    if WRITE_FIRST:
+        writer.write_all_db(add_marker(dfActor))
+
+    dfRead = writer.spark_read_mysql(mysql_config['table'], mysql_config['jdbc_url'], mysql_config['config'])
+    ok, dfMissing, _ = validate(dfActor, dfRead)
+
+    if not ok:
+        dfLost, dfWrong = split_missing(dfMissing, dfRead)
+        if dfWrong.count() > 0:
+            dfWrong.show(5, truncate=False)
+            raise ValueError('Có dòng sai giá trị trong DB: append không sửa được, cần upsert')
+        if dfLost.count() > 0:
+            backfill_and_revalidate(writer, dfActor, dfLost, mysql_config)
+        else:
+            raise ValueError('------Validate Failed------')
+
+    writer.clear_marker_mysql(mysql_config['table'], mysql_config['config'])
+
     spark_conn.run.stop()
 
 
