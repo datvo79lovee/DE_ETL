@@ -66,6 +66,8 @@ def main():
         else:
             raise ValueError('------Validate Failed------')
 
+    writer.clear_marker_mysql(mysql_config['table'], mysql_config['config'])
+
     spark_conn.run.stop()
 
 

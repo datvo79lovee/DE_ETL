@@ -55,6 +55,15 @@ class SparkWriteData:
             .load()
         return df
 
+    def clear_marker_mysql(self, table_name: str, config: Dict[str, DatabaseConfig]):
+        try:
+            with MySQLConnect(config) as mysql_client:
+                conn, cursor = mysql_client.connection, mysql_client.cursor
+                cursor.execute(f"UPDATE {table_name} SET spark_temp = NULL WHERE spark_temp = 'sparkWrite'")
+                conn.commit()
+                print(f'------Cleared spark_temp in {cursor.rowcount} rows of {table_name}------')
+        except Exception as e:
+            raise Exception(f'---Failed to clear spark_temp in MYSQL: {e}---') from e
 
     def spark_write_mongodb(self, df: DataFrame, database: str, collection: str, uri: str, mode = 'append'):
         pk = mongo_pk_field(collection)
