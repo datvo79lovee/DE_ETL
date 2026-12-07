@@ -28,6 +28,7 @@ class MySQLConfig(DatabaseConfig):
     database: str
     jar_path : Optional[str]
     table : str
+    stg_table: str
 
 @dataclass
 class RedisConfig(DatabaseConfig):
@@ -57,7 +58,8 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
             'password' : os.getenv('MYSQL_PASSWORD'),
             'database' : os.getenv('MYSQL_DATABASE'),
             'jar_path': os.getenv('MYSQL_JAR_PATH'),
-            'table': 'github_users'
+            'table': 'github_users',
+            'stg_table': 'github_users_stg'
     }),
 
         'redis': RedisConfig(**{
@@ -98,8 +100,10 @@ def get_spark_config()-> Dict:
                 'port': db_config['mysql'].port,
                 'user': db_config['mysql'].user,
                 'password': db_config['mysql'].password,
-                'database': db_config['mysql'].database
-            }
+                'database': db_config['mysql'].database,
+            },
+            'stg_table': db_config['mysql'].stg_table
+
         },
         'mongodb':{
             'uri': db_config['mongodb'].uri,
