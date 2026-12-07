@@ -172,6 +172,7 @@ def get_mysql_schema():
             'github_organizations',
             'github_repositories',
             'github_users',
+            'github_users_stg'
         ],
     }
 

@@ -6,7 +6,7 @@ from pyspark.sql.functions import col
 from config.database_config import get_database_config, get_spark_config
 from config.schemas import get_spark_schema
 from config.spark_config import SparkConnect
-from spark_validate_data import add_marker, backfill_and_revalidate, split_missing, validate
+# from spark_validate_data import add_marker, backfill_and_revalidate, split_missing, validate
 from spark_write_data import SparkWriteData
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,7 +14,7 @@ data_path = ROOT / 'data' / '2015-03-01-17.json'
 
 # True: ghi dữ liệu trước khi validate (bảng đang trống).
 # False: chỉ đọc lại + validate + ghi bù (bảng đã có dữ liệu, append sẽ Duplicate entry).
-WRITE_FIRST = False
+WRITE_FIRST = True
 
 
 def create_spark():
@@ -44,29 +44,29 @@ def extract_actors(df: DataFrame) -> DataFrame:
 def main():
     spark_conn = create_spark()
     spark_config = get_spark_config()
-    mysql_config = spark_config['mysql']
+    # mysql_config = spark_config['mysql']
 
     df = spark_conn.run.read.schema(get_spark_schema()).json(str(data_path))
     dfActor = extract_actors(df).cache()
 
     writer = SparkWriteData(spark_conn.run, spark_config)
-    if WRITE_FIRST:
-        writer.write_all_db(add_marker(dfActor))
+    # if WRITE_FIRST:
+        # writer.write_all_db(add_marker(dfActor))
+    writer.write_all_db(dfActor)
+    # dfRead = writer.spark_read_mysql(mysql_config['table'], mysql_config['jdbc_url'], mysql_config['config'])
+    # ok, dfMissing, df_extra = validate(dfActor, dfRead)
 
-    dfRead = writer.spark_read_mysql(mysql_config['table'], mysql_config['jdbc_url'], mysql_config['config'])
-    ok, dfMissing, _ = validate(dfActor, dfRead)
+    # if not ok:
+    #     dfLost, dfWrong = split_missing(dfMissing, dfRead)
+    #     if dfWrong.count() > 0:
+    #         dfWrong.show(5, truncate=False)
+    #         raise ValueError('Có dòng sai giá trị trong DB: append không sửa được, cần upsert')
+    #     if dfLost.count() > 0:
+    #         backfill_and_revalidate(writer, dfActor, dfLost, mysql_config)
+    #     else:
+    #         raise ValueError('------Validate Failed------')
 
-    if not ok:
-        dfLost, dfWrong = split_missing(dfMissing, dfRead)
-        if dfWrong.count() > 0:
-            dfWrong.show(5, truncate=False)
-            raise ValueError('Có dòng sai giá trị trong DB: append không sửa được, cần upsert')
-        if dfLost.count() > 0:
-            backfill_and_revalidate(writer, dfActor, dfLost, mysql_config)
-        else:
-            raise ValueError('------Validate Failed------')
-
-    writer.clear_marker_mysql(mysql_config['table'], mysql_config['config'])
+    # writer.clear_marker_mysql(mysql_config['table'], mysql_config['config'])
 
     spark_conn.run.stop()
 

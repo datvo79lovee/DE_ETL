@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS github_users (
     user_type VARCHAR(50),
     site_admin BOOLEAN
 );
+CREATE TABLE IF NOT EXISTS github_users_stg LIKE github_users;
 
 -- 2. Organizations
 CREATE TABLE IF NOT EXISTS github_organizations (

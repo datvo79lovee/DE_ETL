@@ -14,22 +14,22 @@ class SparkWriteData:
         self.db_config = db_config
 
     def spark_write_mysql(self, df : DataFrame, table_name: str, jdbc_url: str, config: Dict[str, DatabaseConfig], mode: str = 'append'):
-        try:
-            with MySQLConnect(config) as mysql_client:
-                conn, cursor = mysql_client.connection, mysql_client.cursor
-                database = 'github_data'
-                cursor.execute(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS "
-                    "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'spark_temp'",
-                    (database, table_name),
-                )
-                if cursor.fetchone()[0] == 0:
-                    cursor.execute(f'ALTER TABLE {table_name} ADD COLUMN spark_temp VARCHAR(255)')
-                conn.commit()
+        # with MySQLConnect(config) as mysql_client:
+        #     conn, cursor = mysql_client.connection, mysql_client.cursor
 
-
-        except Exception as e:
-            raise  Exception(f'---Failed to connect to MYSQL: {e}---')
+            # try:
+            #         database = 'github_data'
+            #         cursor.execute(
+            #             "SELECT COUNT(*) FROM information_schema.COLUMNS "
+            #             "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'spark_temp'",
+            #             (database, table_name),
+            #         )
+            #         # if cursor.fetchone()[0] == 0:
+            #         #     cursor.execute(f'ALTER TABLE {table_name} ADD COLUMN spark_temp VARCHAR(255)')
+            #         conn.commit()
+            #
+            # except Exception as e:
+            #     raise  Exception(f'---Failed to connect to MYSQL: {e}---')
 
         df.write\
             .format('jdbc')\
@@ -37,7 +37,8 @@ class SparkWriteData:
             .option('url', jdbc_url)\
             .option('user', config['user'])\
             .option('password', config['password'])\
-            .option('driver', os.getenv('MY_JDBC'))\
+            .option('driver', os.getenv('MY_JDBC')) \
+            .option('truncate', 'true')\
             .mode(mode)\
             .save()
 
@@ -56,14 +57,35 @@ class SparkWriteData:
         return df
 
     def clear_marker_mysql(self, table_name: str, config: Dict[str, DatabaseConfig]):
-        try:
-            with MySQLConnect(config) as mysql_client:
-                conn, cursor = mysql_client.connection, mysql_client.cursor
-                cursor.execute(f"UPDATE {table_name} SET spark_temp = NULL WHERE spark_temp = 'sparkWrite'")
+        with MySQLConnect(config) as mysql_client:
+            conn, cursor = mysql_client.connection, mysql_client.cursor
+            try:
+                    cursor.execute(f"UPDATE {table_name} SET spark_temp = NULL WHERE spark_temp = 'sparkWrite'")
+                    conn.commit()
+                    print(f'------Cleared spark_temp in {cursor.rowcount} rows of {table_name}------')
+            except Exception as e:
+                raise Exception(f'---Failed to clear spark_temp in MYSQL: {e}---') from e
+
+    def upsert_db_to_table(self, config: Dict[str, DatabaseConfig], table: str, stg_table: str):
+        with MySQLConnect(config) as mysql_client:
+            conn, cursor = mysql_client.connection, mysql_client.cursor
+            try:
+                query = f"INSERT INTO  {table} (id, login, gravatar_id, avatar_url, api_url)\
+                            SELECT s.id, s.login, s.gravatar_id, s.avatar_url, s.api_url FROM {stg_table} AS s\
+                            ON DUPLICATE KEY UPDATE login = s.login, gravatar_id = s.gravatar_id, avatar_url = s.avatar_url, api_url = s.api_url"
+
+                cursor.execute(query)
+                rows = cursor.rowcount
                 conn.commit()
-                print(f'------Cleared spark_temp in {cursor.rowcount} rows of {table_name}------')
-        except Exception as e:
-            raise Exception(f'---Failed to clear spark_temp in MYSQL: {e}---') from e
+
+            except Exception as e:
+                conn.rollback()
+                raise Exception(f'------Upsert {stg_table} → {table} failed: {e}') from e
+
+        print(f'------Upserted {stg_table} → {table}: {rows} rows affected------')
+
+        return rows
+
 
     def spark_write_mongodb(self, df: DataFrame, database: str, collection: str, uri: str, mode = 'append'):
         pk = mongo_pk_field(collection)
@@ -82,21 +104,27 @@ class SparkWriteData:
 
         print(f'------Spark Written data to MongoDB in {database}.{collection}------')
 
-    def write_all_db(self, df : DataFrame, mode: str = 'append'):
+    def write_all_db(self, df : DataFrame):
 
         self.spark_write_mysql(
             df,
-            self.db_config['mysql']['table'],
+            self.db_config['mysql']['stg_table'],
             self.db_config['mysql']['jdbc_url'],
             self.db_config['mysql']['config'],
-            mode
+            mode = 'overwrite'
         )
+
+        self.upsert_db_to_table(
+            self.db_config['mysql']['config'],
+            self.db_config['mysql']['table'],
+            self.db_config['mysql']['stg_table']
+        )
+
 
         self.spark_write_mongodb(
             df,
             self.db_config['mongodb']['db_name'],
             self.db_config['mongodb']['collection'],
-            self.db_config['mongodb']['uri'],
-            mode
+            self.db_config['mongodb']['uri']
         )
 

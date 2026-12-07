@@ -2,8 +2,6 @@ from pymongo import ASCENDING
 from mysql.connector import Error
 from config.schemas import get_mongo_schema, get_mysql_schema, mongo_pk_field
 
-
-
 def create_mongodb_schema(db):
     schemas = get_mongo_schema()
     existing_collections = set(db.list_collection_names())
