@@ -20,6 +20,8 @@ class MongoDBConnect:
 
             # print(self.client.server_info())
             self.db = self.client[self.db_name]
+            print("---------Connected MongoDB----------")
+
             return self.db
 
         except ConnectionFailure as e:
@@ -31,7 +33,7 @@ class MongoDBConnect:
             self.client.close()
             self.client = None
             self.db = None
-
+        print('---------Closed MongoDB------------')
     def __enter__(self):
         self.connect()
         return self
