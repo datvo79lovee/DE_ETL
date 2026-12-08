@@ -44,8 +44,11 @@ class SparkWriteData:
 
         print(f'------Spark Written data to MYSQL in table: {table_name}------')
 
-    def spark_read_mysql(self, table_name: str, jdbc_url: str, config: Dict[str, DatabaseConfig]):
-        query = f"SELECT id, login, gravatar_id, avatar_url, api_url FROM {table_name} WHERE spark_temp = 'sparkWrite'"
+    def spark_read_mysql(self, table_name: str, stg_table: str, jdbc_url: str, config: Dict[str, DatabaseConfig]):
+        query = (
+            f"SELECT t.id, t.login, t.gravatar_id, t.avatar_url, t.api_url "
+            f"FROM {table_name} AS t JOIN {stg_table} AS s ON t.id = s.id"
+        )
         df = self.run.read\
             .format('jdbc')\
             .option('query', query)\
@@ -103,6 +106,24 @@ class SparkWriteData:
         )
 
         print(f'------Spark Written data to MongoDB in {database}.{collection}------')
+
+    def spark_read_mongodb(self, df: DataFrame, database: str, collection: str, uri: str):
+        pk = mongo_pk_field(collection)
+        if pk not in df.columns:
+            raise ValueError(f"DataFrame thiếu cột khóa '{pk}' cho {collection}")
+        print(f'------Spark Read data of MongoDB in  {database}.{collection}------')
+
+        df_read = (
+                    self.run.read.format('mongodb')
+                        .option("spark.mongodb.read.connection.uri", uri)
+                        .option("spark.mongodb.read.database", database)
+                        .option("spark.mongodb.read.collection", collection)
+                        .load()
+                        .select('id','login','gravatar_id','avatar_url','api_url')
+                   )
+        return df_read
+
+
 
     def write_all_db(self, df : DataFrame):
 
