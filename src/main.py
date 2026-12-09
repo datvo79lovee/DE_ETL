@@ -4,8 +4,8 @@ from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
 from database.schema_manager import create_mysql_db, validate_mysql_schema
 from config.database_config import get_database_config
-# from database.redis_connection import RedisConnect
-# from database.schema_manager import create_redis_schema, validate_redis_schema
+from database.redis_connection import RedisConnect
+from database.schema_manager import create_redis_schema, validate_redis_schema
 
 def main(config):
     #MongoDB
@@ -35,13 +35,13 @@ def main(config):
         conn.commit()
         validate_mysql_schema(cursor)
 
-    # #Redis
-    # redisConfig = config['redis']
-    #
-    # with RedisConnect(redisConfig.host, redisConfig.port, redisConfig.user, redisConfig.password, redisConfig.database
-    # ) as redis_client:
-    #     create_redis_schema(redis_client.connect())
-    #     validate_redis_schema(redis_client.connect())
+    # Redis
+    redisConfig = config['redis']
+
+    with RedisConnect(redisConfig.host, redisConfig.port, redisConfig.user, redisConfig.password, redisConfig.database
+    ) as redis_conn:
+        create_redis_schema(redis_conn.client)
+        validate_redis_schema(redis_conn.client)
 
 
 if __name__ == '__main__':

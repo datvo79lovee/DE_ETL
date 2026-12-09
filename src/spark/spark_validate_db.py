@@ -1,9 +1,10 @@
 from pyspark.sql import DataFrame
 from pyspark.sql.functions import lit
 
-from config.schemas import mongo_pk_field
+from config.schemas import get_redis_schema, mongo_pk_field
 from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
+from database.redis_connection import RedisConnect
 from database.schema_manager import validate_mongo_schema
 
 MARKER_COL = 'spark_temp'
@@ -133,9 +134,52 @@ def validate_mongodb(writer, dfActor: DataFrame, mongodb_config: dict):
     )
 
 
+def check_redis_keys(redis_cfg: dict, schema: dict, expected_count: int):
+    n_fields = len(schema['fields'])
+
+    with RedisConnect(**redis_cfg) as rc:
+        client = rc.client
+        keys = list(client.scan_iter(match=schema['key_pattern'], count=1000))
+        id_count = client.scard(schema['id_set'])
+
+        pipe = client.pipeline(transaction=False)
+        for key in keys:
+            pipe.type(key)
+            pipe.hlen(key)
+        res = pipe.execute(raise_on_error=False)
+
+    wrong_type = sum(1 for t in res[0::2] if t != 'hash')
+    wrong_len = sum(1 for n in res[1::2] if n != n_fields)
+
+    errors = []
+    if len(keys) != expected_count:
+        errors.append(f"SCAN {schema['key_pattern']} = {len(keys)}, kỳ vọng {expected_count}")
+    if id_count != expected_count:
+        errors.append(f"SCARD {schema['id_set']} = {id_count}, kỳ vọng {expected_count}")
+    if wrong_type:
+        errors.append(f'{wrong_type} key không phải kiểu hash')
+    if wrong_len:
+        errors.append(f'{wrong_len} hash không có đúng {n_fields} field')
+
+    print(f'[Redis keys] scan: {len(keys)} | scard: {id_count} | wrong type: {wrong_type} | wrong len: {wrong_len}')
+    if errors:
+        raise ValueError('------Check Redis keys FAILED------\n- ' + '\n- '.join(errors))
+    print('------Check Redis keys SUCCESSFUL------')
+
+
+def validate_redis(redis_config: dict, mysql_config: dict):
+    with MySQLConnect(mysql_config['config']) as mysql_client:
+        mysql_client.cursor.execute(f"SELECT COUNT(*) FROM {mysql_config['table']}")
+        mysql_count = mysql_client.cursor.fetchone()[0]
+
+    print(f'[Redis vs MySQL] mysql: {mysql_count}')
+    check_redis_keys(redis_config['config'], get_redis_schema(), mysql_count)
+
+
 def validate_all(writer, dfActor: DataFrame, spark_config: dict):
     mysql_config = spark_config['mysql']
     mongodb_config = spark_config['mongodb']
+    redis_config = spark_config['redis']
 
     validate_mysql(writer, dfActor, mysql_config)
     validate_mongodb(writer, dfActor, mongodb_config)
@@ -143,3 +187,4 @@ def validate_all(writer, dfActor: DataFrame, spark_config: dict):
         mysql_config['config'], mysql_config['table'],
         mongodb_config['uri'], mongodb_config['db_name'], mongodb_config['collection'],
     )
+    validate_redis(redis_config, mysql_config)

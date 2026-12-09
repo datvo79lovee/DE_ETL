@@ -3,8 +3,9 @@ from pyspark.sql import DataFrame
 from typing import Dict
 import os
 from config.database_config import DatabaseConfig
-from config.schemas import mongo_pk_field
+from config.schemas import mongo_pk_field, get_redis_schema
 from database.mysql_connection import MySQLConnect
+from database.redis_connection import RedisConnect
 
 load_dotenv()
 
@@ -123,6 +124,46 @@ class SparkWriteData:
                    )
         return df_read
 
+    def spark_write_redis(self, df: DataFrame, config: dict, num_partitions: int = 4, batch_size: int = 500):
+        schema = get_redis_schema()
+        prefix = schema['key_prefix']  # 'github_user:'
+        id_set = schema['id_set']  # 'index:github_user'
+        pk = schema['pk']  # 'id'
+        fields = schema['fields']  # ['login', 'gravatar_id', 'avatar_url', 'api_url']
+
+        cols = [pk, *fields]
+        missing = [i for i in cols if i not in df.columns]
+        if missing:
+            raise ValueError(f'------Thieu cot: {missing}------')
+
+        def write_partition(rows): #
+            with RedisConnect(**config) as redis_conn:
+                pipe = redis_conn.client.pipeline(transaction=True)
+            #row = Row(id=679979, login='79Lovee', gravatar_id='', avatar_url='https://a/1', api_url='https://u/1')
+                pending = 0
+                for row in rows:
+                    row_id = row[pk] #row['id']
+                    key = f'{prefix}{row_id}' #hash
+                    mapping = {f: '' if row[f] is None else str(row[f]) for f in fields} #ex: row[f] ~ Row['login'] = 79lovee
+
+                    pipe.delete(key)
+                    pipe.hset(key, mapping=mapping) #{'{prefix}{row_id}' :{login:..., gravatar_id: '', avatar_url: ..., api_url: ... }}
+                    pipe.sadd(id_set, row_id) # the vao key '{index:github_user}' : row_id
+
+                    pending += 1
+                    if pending>= batch_size:
+                        pipe.execute()
+                        pending = 0
+
+                if pending:
+                    pipe.execute()
+
+        df.select(*cols)\
+            .coalesce(num_partitions)\
+            .foreachPartition(write_partition)
+        print(f'------Spark Written data to Redis: {prefix}<id> + {id_set}------')
+
+
 
 
     def write_all_db(self, df : DataFrame):
@@ -149,3 +190,7 @@ class SparkWriteData:
             self.db_config['mongodb']['uri']
         )
 
+        self.spark_write_redis(
+            df,
+            self.db_config['redis']['config']
+        )
