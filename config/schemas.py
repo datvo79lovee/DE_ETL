@@ -178,7 +178,13 @@ def get_mysql_schema():
 
 
 def get_redis_schema():
+    # Mỗi actor là 1 Hash: key = github_user:<id>, field = 4 cột còn lại (id đã nằm trong key).
+    table = 'github_user'
     return {
-        'user_key': 'user:{id}:{field}',
-        'user_id_set': 'user_id',
+        'table': table,                     # tên "bảng" logic, dùng làm tiền tố key
+        'key_prefix': f'{table}:',          # ghép với id: github_user:24532
+        'key_pattern': f'{table}:*',        # pattern cho SCAN khi validate
+        'id_set': f'index:{table}',         # Set chứa mọi id; cố ý KHÔNG bắt đầu bằng 'github_user:' để SCAN không đếm nhầm
+        'pk': 'id',
+        'fields': ['login', 'gravatar_id', 'avatar_url', 'api_url'],
     }

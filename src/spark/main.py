@@ -1,3 +1,5 @@
+import os
+import sys
 from pathlib import Path
 
 from pyspark.sql import DataFrame
@@ -8,6 +10,8 @@ from config.schemas import get_spark_schema
 from config.spark_config import SparkConnect
 from spark_write_data import SparkWriteData
 from spark_validate_db import validate_all
+
+os.environ['PYSPARK_PYTHON'] = sys.executable
 
 ROOT = Path(__file__).resolve().parents[2]
 data_path = ROOT / 'data' / '2015-03-01-17.json'

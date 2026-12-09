@@ -1,5 +1,6 @@
 from pymongo import ASCENDING
 from mysql.connector import Error
+from redis.exceptions import RedisError
 from config.schemas import get_mongo_schema, get_mysql_schema, mongo_pk_field
 
 def create_mongodb_schema(db):
@@ -159,7 +160,7 @@ def create_redis_schema(client):
         # client.sadd('user_id', 'user:1')
         # print('------Added data into Redis--------')
 
-    except Error as e:
+    except RedisError as e:
         raise  Exception(f'------Failed to add data to Redis: {e}') from e
 
 def validate_redis_schema(client):
