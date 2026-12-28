@@ -38,5 +38,25 @@ services:
     depends_on:
       - kafka
 
+  connect:
+      image: quay.io/debezium/connect:3.7.1.Final
+      container_name: connect
+      ports:
+        - "8083:8083"
+      environment:
+        BOOTSTRAP_SERVERS: kafka:19092
+        GROUP_ID: 1
+        CONFIG_STORAGE_TOPIC: connect_configs
+        OFFSET_STORAGE_TOPIC: connect_offsets
+        STATUS_STORAGE_TOPIC: connect_statuses
+        HEAP_OPTS: "-Xms256m -Xmx512m"
+        DEBEZIUM_PASSWORD: ${DEBEZIUM_PASSWORD}
+        CONNECT_CONFIG_PROVIDERS: env
+        CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+        CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+        CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      depends_on:
+        - kafka
 volumes:
   kafka_data:
+
