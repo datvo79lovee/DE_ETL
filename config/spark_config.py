@@ -20,7 +20,6 @@ class SparkConnect:
         self.run = self.create_spark_session(master_url, executor_memory, executor_cores, num_executors, driver_memory, jars, spark_conf, log_level)
 
     def create_spark_session(self,
-            # app_name: str,
             master_url: str = 'local[*]',
             executor_memory: Optional[str] = '4g',
             executor_cores: Optional[int] = 2,
@@ -44,12 +43,10 @@ class SparkConnect:
 
         if driver_memory:
             builder.config('spark.driver.memory', driver_memory)
-    #D:\DE_ETL_102\lib\mysql-connector-j-26.10.0.jar
+
         if jars:
             jars_path = ','.join([os.path.abspath(jar) for jar in jars])
             builder.config('spark.jars', jars_path)
-
-        #{'spark.sql.shuffle.partition' : '10'}
 
         if spark_conf:
             for key, val in spark_conf.items():

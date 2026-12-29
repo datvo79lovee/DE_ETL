@@ -63,9 +63,9 @@ Màu: xanh lá là đã chạy được, vàng là đang làm, xám nét đứt 
 | B | Trigger trên MySQL ghi thay đổi vào `change_log`, chỉ ghi khi giá trị thật sự đổi | Đã viết, không nằm trên đường chính; dùng ở giai đoạn H |
 | C | Debezium đọc binlog và đẩy vào Kafka (1 broker, RF = 1, 3 partition). Bắt đầu với JSON, sau đó chuyển sang Avro + Schema Registry | JSON đã chạy cho `github_users`; Avro chưa làm |
 | D | Spark Structured Streaming đọc event từ Kafka, upsert và xóa theo `id` trên MongoDB, cập nhật Redis | Đã chạy cho `github_users` (MongoDB và Redis); trending chưa làm |
-| E | Script đối soát số dòng giữa MySQL, Kafka và MongoDB | Kế hoạch |
+| E | Script đối soát dữ liệu giữa MySQL, MongoDB và Redis | Kế hoạch (đã đối soát tay, mọi giá trị khớp) |
 | F | Lakehouse: Iceberg trên MinIO, bronze/silver/gold, truy vấn bằng Trino | Kế hoạch |
-| G | Docker Compose cho toàn bộ hệ thống, Airflow lập lịch job batch | Kế hoạch |
+| G | Docker Compose cho toàn bộ hệ thống, Airflow lập lịch job batch | Docker Compose đã xong, chạy được từ bản clone mới; Airflow chưa làm |
 | H | So sánh CDC bằng trigger với Debezium trên một database riêng | Kế hoạch, sau khi pipeline chính hoàn thiện |
 
 ## Vì sao thiết kế như vậy

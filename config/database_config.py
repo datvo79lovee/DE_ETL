@@ -70,24 +70,10 @@ def get_database_config() -> Dict[str, DatabaseConfig]:
     })
         }
 
-    # for key, val in config.items():
-    #         val.validate()
-
     return config
 
 def get_spark_config()-> Dict:
     db_config = get_database_config()
-    """
-                df.write\
-            .format('jdbc')\
-            .option('dbtable', table_name)\
-            .option('url', jdbc_url)\
-            .option('user', config['user'])\
-            .option('password', config['password'])\
-            .mode(mode)\
-            .save()
-    """
-
     return{
         'mysql':{
             'table': db_config['mysql'].table,
@@ -121,6 +107,3 @@ def get_spark_config()-> Dict:
             },
         }
     }
-
-# if __name__ == "__main__":
-#     print(get_spark_config())
