@@ -1,19 +1,10 @@
 from pyspark.sql import DataFrame
-from pyspark.sql.functions import lit
 
 from config.schemas import get_redis_schema, mongo_pk_field
 from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
 from database.redis_connection import RedisConnect
 from database.schema_manager import validate_mongo_schema
-
-MARKER_COL = 'spark_temp'
-MARKER_VALUE = 'sparkWrite'
-
-
-def add_marker(df: DataFrame) -> DataFrame:
-    return df.withColumn(MARKER_COL, lit(MARKER_VALUE))
-
 
 def compare(df_source: DataFrame, df_read: DataFrame):
     df_missing = df_source.exceptAll(df_read)   # có trong nguồn, không có/sai trong DB
@@ -36,27 +27,6 @@ def validate(df_source: DataFrame, df_read: DataFrame, label: str = 'MySQL'):
     if ok:
         print(f'------Validate {label} SUCCESSFUL------')
     return ok, df_missing, df_extra
-
-
-def split_missing(df_missing: DataFrame, df_read: DataFrame):
-    df_lost = df_missing.join(df_read, 'id', 'left_anti')    # id không có trong DB
-    df_wrong = df_missing.join(df_read, 'id', 'left_semi')   # id có nhưng giá trị khác
-    return df_lost, df_wrong
-
-
-def backfill_and_revalidate(writer, df_source: DataFrame, df_lost: DataFrame, mysql_cfg: dict):
-    print(f'------Backfill {df_lost.count()} missing rows------')
-    writer.spark_write_mysql(
-        add_marker(df_lost),
-        mysql_cfg['table'],
-        mysql_cfg['jdbc_url'],
-        mysql_cfg['config'],
-    )
-
-    df_read_after = writer.spark_read_mysql(mysql_cfg['table'], mysql_cfg['jdbc_url'], mysql_cfg['config'])
-    ok, df_missing, df_extra = validate(df_source, df_read_after, 'MySQL after backfill')
-    if not ok:
-        raise ValueError('------Validate after backfill FAILED------')
 
 
 def check_mongo_collection(uri: str, db_name: str, collection: str, expected_count: int):
@@ -117,23 +87,6 @@ def validate_mysql(writer, dfActor: DataFrame, mysql_config: dict):
         raise ValueError('------Validate MySQL FAILED------')
 
 
-def validate_mongodb(writer, dfActor: DataFrame, mongodb_config: dict):
-    dfMongo = writer.spark_read_mongodb(
-        dfActor, mongodb_config['db_name'], mongodb_config['collection'], mongodb_config['uri']
-    )
-    ok, dfMissingMongo, dfExtraMongo = validate(dfActor, dfMongo, label='MongoDB')
-    if not ok:
-        print('Dòng có trong nguồn nhưng thiếu/sai trong MongoDB:')
-        dfMissingMongo.show(5, truncate=False)
-        print('Dòng có trong MongoDB nhưng không có trong nguồn:')
-        dfExtraMongo.show(5, truncate=False)
-        raise ValueError('------Validate MongoDB FAILED------')
-
-    check_mongo_collection(
-        mongodb_config['uri'], mongodb_config['db_name'], mongodb_config['collection'], dfActor.count()
-    )
-
-
 def check_redis_keys(redis_cfg: dict, schema: dict, expected_count: int):
     n_fields = len(schema['fields'])
 
@@ -178,13 +131,5 @@ def validate_redis(redis_config: dict, mysql_config: dict):
 
 def validate_all(writer, dfActor: DataFrame, spark_config: dict):
     mysql_config = spark_config['mysql']
-    # mongodb_config = spark_config['mongodb']
-    # redis_config = spark_config['redis']
 
     validate_mysql(writer, dfActor, mysql_config)
-    # validate_mongodb(writer, dfActor, mongodb_config)
-    # check_mongo_vs_mysql(
-    #     mysql_config['config'], mysql_config['table'],
-    #     mongodb_config['uri'], mongodb_config['db_name'], mongodb_config['collection'],
-    # )
-    # validate_redis(redis_config, mysql_config)

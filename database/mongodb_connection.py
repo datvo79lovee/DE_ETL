@@ -18,7 +18,6 @@ class MongoDBConnect:
             self.client = MongoClient(self.mongo_uri)
             self.client.server_info()  # test connection
 
-            # print(self.client.server_info())
             self.db = self.client[self.db_name]
             print("---------Connected MongoDB----------")
 

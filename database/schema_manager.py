@@ -153,12 +153,6 @@ def create_redis_schema(client):
 
     try:
         client.flushdb() #drop db
-        # client.set('user:1:login', 'GoogleCodeExporter')
-        # client.set('user:1:gravatar_id', '')
-        # client.set('user:1:avatar_url', 'https://avatars.githubusercontent.com/u/9614759?')
-        # client.set('user:1:api_url', 'https://api.github.com/users/GoogleCodeExporter')
-        # client.sadd('user_id', 'user:1')
-        # print('------Added data into Redis--------')
 
     except RedisError as e:
         raise  Exception(f'------Failed to add data to Redis: {e}') from e

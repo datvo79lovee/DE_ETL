@@ -16,23 +16,6 @@ class SparkWriteData:
         self.db_config = db_config
 
     def spark_write_mysql(self, df : DataFrame, table_name: str, jdbc_url: str, config: Dict[str, DatabaseConfig], mode: str = 'append'):
-        # with MySQLConnect(config) as mysql_client:
-        #     conn, cursor = mysql_client.connection, mysql_client.cursor
-
-            # try:
-            #         database = 'github_data'
-            #         cursor.execute(
-            #             "SELECT COUNT(*) FROM information_schema.COLUMNS "
-            #             "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'spark_temp'",
-            #             (database, table_name),
-            #         )
-            #         # if cursor.fetchone()[0] == 0:
-            #         #     cursor.execute(f'ALTER TABLE {table_name} ADD COLUMN spark_temp VARCHAR(255)')
-            #         conn.commit()
-            #
-            # except Exception as e:
-            #     raise  Exception(f'---Failed to connect to MYSQL: {e}---')
-
         df.write\
             .format('jdbc')\
             .option('dbtable', table_name)\
@@ -60,16 +43,6 @@ class SparkWriteData:
             .option('driver', os.getenv('MY_JDBC'))\
             .load()
         return df
-
-    def clear_marker_mysql(self, table_name: str, config: Dict[str, DatabaseConfig]):
-        with MySQLConnect(config) as mysql_client:
-            conn, cursor = mysql_client.connection, mysql_client.cursor
-            try:
-                    cursor.execute(f"UPDATE {table_name} SET spark_temp = NULL WHERE spark_temp = 'sparkWrite'")
-                    conn.commit()
-                    print(f'------Cleared spark_temp in {cursor.rowcount} rows of {table_name}------')
-            except Exception as e:
-                raise Exception(f'---Failed to clear spark_temp in MYSQL: {e}---') from e
 
     def upsert_db_to_table(self, config: Dict[str, DatabaseConfig], table: str, stg_table: str):
         with MySQLConnect(config) as mysql_client:
@@ -123,22 +96,6 @@ class SparkWriteData:
         )
 
         print(f'------Spark Written data to MongoDB in {database}.{collection}------')
-
-    def spark_read_mongodb(self, df: DataFrame, database: str, collection: str, uri: str):
-        pk = mongo_pk_field(collection)
-        if pk not in df.columns:
-            raise ValueError(f"DataFrame thiếu cột khóa '{pk}' cho {collection}")
-        print(f'------Spark Read data of MongoDB in  {database}.{collection}------')
-
-        df_read = (
-                    self.run.read.format('mongodb')
-                        .option("spark.mongodb.read.connection.uri", uri)
-                        .option("spark.mongodb.read.database", database)
-                        .option("spark.mongodb.read.collection", collection)
-                        .load()
-                        .select('id','login','gravatar_id','avatar_url','api_url')
-                   )
-        return df_read
 
     def spark_write_redis(self, df: DataFrame, config: dict, num_partitions: int = 4, batch_size: int = 500):
         schema = get_redis_schema()
@@ -210,18 +167,5 @@ class SparkWriteData:
             self.db_config['mysql']['table'],
             self.db_config['mysql']['stg_table']
         )
-
-
-        # self.spark_write_mongodb(
-        #     df,
-        #     self.db_config['mongodb']['db_name'],
-        #     self.db_config['mongodb']['collection'],
-        #     self.db_config['mongodb']['uri']
-        # )
-
-        # self.spark_write_redis(
-        #     df,
-        #     self.db_config['redis']['config']
-        # )
 
         return rows

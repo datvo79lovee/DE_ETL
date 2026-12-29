@@ -31,7 +31,6 @@ def main(config):
         conn = mysql_client.connection
         cursor = mysql_client.cursor
         create_mysql_db(conn,cursor, db_name)
-        # cursor.execute('INSERT INTO github_users (id, login, gravatar_id, avatar_url, api_url) VALUES (%s, %s, %s, %s, %s)', (0, 'abcd', '', 'https://chariotsolutions.com/blog/post/developing-a-coding-test-for-data-engineering/?utm_source=chatgpt.com&fbclid=IwY2xjawV8d4NleHRuA2FlbQIxMABwZG9mBWJyaWQRMWRXaE9TWWZpZUh1OTkxRXlzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf1iHG0wAH9FGlMuPBkRBs37Y63CgZN7zfHa0FPmysZ7c_l19GZD9vCfLUmr0_aem_MJiEt3WaG_BazOXYgBPybA', 'test'))
         conn.commit()
         validate_mysql_schema(cursor)
 
