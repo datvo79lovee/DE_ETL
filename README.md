@@ -29,7 +29,7 @@ A data pipeline that loads hourly [GitHub Archive](https://www.gharchive.org/) d
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     GH["GitHub Archive<br/>hourly JSON"] -->|"Spark batch"| MY[("MySQL")]
     MY -->|"binlog"| DBZ["Debezium"]
     DBZ --> KAF{{"Kafka"}}
@@ -107,19 +107,21 @@ curl.exe -s http://localhost:8083/connectors/github-users/status
 
 ## Usage
 
-**1. Start the stream** in its own terminal; it runs continuously:
-
-```powershell
-cd src; $env:PYTHONPATH = "..;."; uv run python kafka/consumer.py
-```
-
-**2. Load one hour of data** by passing `--hour` in `YYYY-MM-DD-H` format (UTC):
+**1. Load one hour of data** by passing `--hour` in `YYYY-MM-DD-H` format (UTC):
 
 ```powershell
 cd src; $env:PYTHONPATH = "..;."; uv run python spark/main.py --hour 2015-03-01-17
 ```
 
 Two sample hours are included: `2015-03-01-17` and `2015-03-01-18`. For any other hour, download `https://data.gharchive.org/<hour>.json.gz` into `data/`.
+
+**2. Start the stream** in its own terminal:
+
+```powershell
+cd src; $env:PYTHONPATH = "..;."; uv run python kafka/consumer.py
+```
+
+Start it only after the first load: Debezium creates the Kafka topic when it sends the first row. From then on the stream keeps running, and every new load is synced automatically.
 
 **3. Check the load status**
 
@@ -149,6 +151,9 @@ Verified on a personal computer with the two sample hours: 49,350 events and 16,
 | 11,030 pending messages | Processed in 1 batch in under 10 seconds |
 
 ## Troubleshooting
+
+**The stream stops with `UnknownTopicOrPartitionException`**<br>
+The Kafka topic does not exist yet. Check that the connector is `RUNNING`, load one hour of data, then start the stream again.
 
 **The stream stops with `UnsatisfiedLinkError: NativeIO$Windows`**<br>
 Spark on Windows needs `winutils.exe` and `hadoop.dll` (Hadoop 3.3). Put both files in one folder, for example `D:\hadoop\bin`, and add that folder to `Path`.
