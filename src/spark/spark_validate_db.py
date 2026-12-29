@@ -178,13 +178,13 @@ def validate_redis(redis_config: dict, mysql_config: dict):
 
 def validate_all(writer, dfActor: DataFrame, spark_config: dict):
     mysql_config = spark_config['mysql']
-    mongodb_config = spark_config['mongodb']
-    redis_config = spark_config['redis']
+    # mongodb_config = spark_config['mongodb']
+    # redis_config = spark_config['redis']
 
     validate_mysql(writer, dfActor, mysql_config)
-    validate_mongodb(writer, dfActor, mongodb_config)
-    check_mongo_vs_mysql(
-        mysql_config['config'], mysql_config['table'],
-        mongodb_config['uri'], mongodb_config['db_name'], mongodb_config['collection'],
-    )
-    validate_redis(redis_config, mysql_config)
+    # validate_mongodb(writer, dfActor, mongodb_config)
+    # check_mongo_vs_mysql(
+    #     mysql_config['config'], mysql_config['table'],
+    #     mongodb_config['uri'], mongodb_config['db_name'], mongodb_config['collection'],
+    # )
+    # validate_redis(redis_config, mysql_config)

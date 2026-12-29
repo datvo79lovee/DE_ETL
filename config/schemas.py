@@ -188,3 +188,42 @@ def get_redis_schema():
         'pk': 'id',
         'fields': ['login', 'gravatar_id', 'avatar_url', 'api_url'],
     }
+
+def get_debezium_user_schema():
+    user = StructType([
+        StructField('id', LongType(), True),
+        StructField('login', StringType(), True),
+        StructField('gravatar_id', StringType(), True),
+        StructField('avatar_url', StringType(), True),
+        StructField('api_url', StringType(), True),
+    ])
+    return StructType([
+        StructField('op', StringType(), True),
+        StructField('before', user, True),
+        StructField('after', user, True),
+    ])
+                    # {
+                    #   "before": {                          ← dòng TRƯỚC khi sửa
+                    #     "id": 999999999,
+                    #     "login": "test_cdc",
+                    #     "gravatar_id": null,
+                    #     ...
+                    #   },
+                    #   "after": {                           ← dòng SAU khi sửa
+                    #     "id": 999999999,
+                    #     "login": "test_cdc_v2",
+                    #     "gravatar_id": null,
+                    #     ...
+                    #   },
+                    #   "source": {                          ← thay đổi này lấy từ đâu
+                    #     "connector": "mysql",
+                    #     "db": "github_data",
+                    #     "table": "github_users",
+                    #     "file": "binlog.000015",
+                    #     "pos": 1976,
+                    #     ...
+                    #   },
+                    #   "transaction": null,
+                    #   "op": "u",                           ← loại thao tác
+                    #   "ts_ms": 1798446006115               ← lúc Debezium xử lý
+                    # }
