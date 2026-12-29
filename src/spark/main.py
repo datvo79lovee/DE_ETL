@@ -1,3 +1,4 @@
+import argparse
 import os
 import sys
 from pathlib import Path
@@ -14,7 +15,6 @@ from spark_validate_db import validate_all
 os.environ['PYSPARK_PYTHON'] = sys.executable
 
 ROOT = Path(__file__).resolve().parents[2]
-data_path = ROOT / 'data' / '2015-03-01-17.json'
 
 def create_spark():
     db_configs = get_database_config()
@@ -41,6 +41,11 @@ def extract_actors(df: DataFrame) -> DataFrame:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--hour', required=True)  # ví dụ: 2015-03-01-17
+    args = parser.parse_args()
+    data_path = ROOT / 'data' / f'{args.hour}.json.gz'
+
     spark_conn = create_spark()
     spark_config = get_spark_config()
 
