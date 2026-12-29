@@ -91,6 +91,21 @@ class SparkWriteData:
 
         return rows
 
+    def save_batch_status(self, config: Dict[str, DatabaseConfig], batch_hour, status: str, rows_written=None, error_message=None):
+        query = """
+            INSERT INTO etl_batch_control (batch_hour, status, rows_written, error_message)
+            VALUES (%s, %s, %s, %s) AS new
+            ON DUPLICATE KEY UPDATE
+                status = new.status,
+                rows_written = new.rows_written,
+                error_message = new.error_message
+        """
+        with MySQLConnect(config) as mysql_client:
+            conn, cursor = mysql_client.connection, mysql_client.cursor
+            cursor.execute(query, (batch_hour, status, rows_written, error_message))
+            conn.commit()
+
+        print(f'------Batch {batch_hour}: {status}------')
 
     def spark_write_mongodb(self, df: DataFrame, database: str, collection: str, uri: str, mode = 'append'):
         pk = mongo_pk_field(collection)
@@ -190,7 +205,7 @@ class SparkWriteData:
             mode = 'overwrite'
         )
 
-        self.upsert_db_to_table(
+        rows = self.upsert_db_to_table(
             self.db_config['mysql']['config'],
             self.db_config['mysql']['table'],
             self.db_config['mysql']['stg_table']
@@ -208,3 +223,5 @@ class SparkWriteData:
         #     df,
         #     self.db_config['redis']['config']
         # )
+
+        return rows

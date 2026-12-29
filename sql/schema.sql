@@ -81,3 +81,11 @@ CREATE TABLE IF NOT EXISTS github_fork_events (
     FOREIGN KEY (forkee_id)
         REFERENCES github_repositories(id)
 );
+
+-- 6. Batch control: one row per loaded hour
+CREATE TABLE IF NOT EXISTS etl_batch_control (
+    batch_hour DATETIME PRIMARY KEY,
+    status VARCHAR(20) NOT NULL,
+    rows_written INT,
+    error_message TEXT
+);
