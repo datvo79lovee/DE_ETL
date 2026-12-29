@@ -1,0 +1,20 @@
+{
+  "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+
+  "database.hostname": "host.docker.internal",
+  "database.port": "3307",
+  "database.user": "debezium",
+  "database.password": "${env:DEBEZIUM_PASSWORD}",
+  "database.server.id": "5001",
+
+  "topic.prefix": "github",
+  "database.include.list": "github_data",
+  "table.include.list": "github_data.github_users",
+
+  "topic.creation.default.partitions": "3",
+  "topic.creation.default.replication.factor": "1",
+
+  "schema.history.internal.kafka.bootstrap.servers": "kafka:19092",
+  "schema.history.internal.kafka.topic": "schema_history_github",
+  "include.schema.changes": "false"
+}

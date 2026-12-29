@@ -4,6 +4,7 @@ from typing import Dict
 import os
 from config.database_config import DatabaseConfig
 from config.schemas import mongo_pk_field, get_redis_schema
+from database.mongodb_connection import MongoDBConnect
 from database.mysql_connection import MySQLConnect
 from database.redis_connection import RedisConnect
 
@@ -163,8 +164,21 @@ class SparkWriteData:
             .foreachPartition(write_partition)
         print(f'------Spark Written data to Redis: {prefix}<id> + {id_set}------')
 
+    def delete_mongodb(self, ids: list, database: str, collection: str, uri: str):
+        pk = mongo_pk_field(collection)
+        with MongoDBConnect(uri, database) as mongo:
+            result = mongo.db[collection].delete_many({pk: {'$in': ids}})
+        print(f'------Deleted {result.deleted_count} documents in {database}.{collection}------')
 
-
+    def delete_redis(self, ids: list, config: dict):
+        schema = get_redis_schema()
+        with RedisConnect(**config) as redis_conn:
+            pipe = redis_conn.client.pipeline(transaction=True) #gom nhiều lệnh rồi gửi một lần
+            for row_id in ids:
+                pipe.delete(f"{schema['key_prefix']}{row_id}")
+                pipe.srem(schema['id_set'], row_id)#Set REMove
+            pipe.execute()
+        print(f'------Deleted {len(ids)} ids in Redis------')
 
     def write_all_db(self, df : DataFrame):
 
@@ -183,14 +197,14 @@ class SparkWriteData:
         )
 
 
-        self.spark_write_mongodb(
-            df,
-            self.db_config['mongodb']['db_name'],
-            self.db_config['mongodb']['collection'],
-            self.db_config['mongodb']['uri']
-        )
+        # self.spark_write_mongodb(
+        #     df,
+        #     self.db_config['mongodb']['db_name'],
+        #     self.db_config['mongodb']['collection'],
+        #     self.db_config['mongodb']['uri']
+        # )
 
-        self.spark_write_redis(
-            df,
-            self.db_config['redis']['config']
-        )
+        # self.spark_write_redis(
+        #     df,
+        #     self.db_config['redis']['config']
+        # )

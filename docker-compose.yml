@@ -1,0 +1,62 @@
+services:
+  kafka:
+    image: apache/kafka:4.4.0 #***
+    container_name: kafka
+    ports:
+      - "9092:9092"         # chỉ mở cửa HOST ra Windows ***
+    environment:
+      # --- KRaft: một node làm cả broker và controller ---
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+
+      # --- Listener: HOST cho Windows, DOCKER cho container khác, CONTROLLER cho KRaft ---
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:19092 #địa chỉ kafka bảo client gọi lại ***
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # --- Chỉ có 1 broker nên topic nội bộ chỉ có 1 bản ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"  # gõ sai tên topic thì báo lỗi
+      KAFKA_LOG_DIRS: /var/lib/kafka/data       # phải trùng chỗ gắn volume ***
+    volumes:
+      - kafka_data:/var/lib/kafka/data #Nơi message nằm lại khi xóa container ***
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    container_name: kafka-ui
+    ports:
+      - "8085:8080"         # mở http://localhost:8085
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092 #địa chỉ client gọi lần đầu
+    depends_on:
+      - kafka
+
+  connect:
+      image: quay.io/debezium/connect:3.7.1.Final
+      container_name: connect
+      ports:
+        - "8083:8083"
+      environment:
+        BOOTSTRAP_SERVERS: kafka:19092
+        GROUP_ID: 1
+        CONFIG_STORAGE_TOPIC: connect_configs
+        OFFSET_STORAGE_TOPIC: connect_offsets
+        STATUS_STORAGE_TOPIC: connect_statuses
+        HEAP_OPTS: "-Xms256m -Xmx512m"
+        DEBEZIUM_PASSWORD: ${DEBEZIUM_PASSWORD}
+        CONNECT_CONFIG_PROVIDERS: env
+        CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+        CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+        CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      depends_on:
+        - kafka
+volumes:
+  kafka_data:
+
