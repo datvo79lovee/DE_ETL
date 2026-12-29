@@ -167,6 +167,7 @@ def get_mysql_schema():
     return {
         'sql_file': ROOT / 'sql' / 'schema.sql',
         'tables': [
+            'etl_batch_control',
             'github_events',
             'github_fork_events',
             'github_organizations',
