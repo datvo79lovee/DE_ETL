@@ -1,8 +1,8 @@
 {
   "connector.class": "io.debezium.connector.mysql.MySqlConnector",
 
-  "database.hostname": "host.docker.internal",
-  "database.port": "3307",
+  "database.hostname": "mysql",
+  "database.port": "3306",
   "database.user": "debezium",
   "database.password": "${env:DEBEZIUM_PASSWORD}",
   "database.server.id": "5001",

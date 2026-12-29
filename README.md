@@ -55,9 +55,7 @@ Design details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (in Vietnamese).
 | --- | --- | --- |
 | Python | 3.12 | Dependencies managed with [uv](https://docs.astral.sh/uv/) |
 | Java | 17 | Runs Spark |
-| Docker | | Runs Kafka and Debezium |
-| MySQL | 8.0 | Binlog enabled with `binlog_format=ROW` and `binlog_row_image=FULL` |
-| MongoDB, Redis | | Installed and running |
+| Docker | | Runs MySQL, MongoDB, Redis, Kafka and Debezium |
 
 Python dependencies are listed in [pyproject.toml](pyproject.toml). The JDBC driver and the MongoDB Spark Connector are included in `lib/`.
 
@@ -72,18 +70,17 @@ uv sync
 Copy-Item .env.example .env
 ```
 
-Fill in your connection details in `.env`. `MYSQL_JAR_PATH` and `MONGO_JAR_PATH` must be absolute paths to the files in `lib/`. If MySQL does not run on port 3307, also change `database.port` in `connect/github-users.json`.
+Replace every `change_me` in `.env` with your own password. Use letters and digits only, because the MongoDB password is also part of a connection URI.
 
-**2. Create the MySQL users**
+**2. Start the services**
 
-```sql
-CREATE USER 'etl_user'@'%' IDENTIFIED BY '<MYSQL_PASSWORD>';
-GRANT ALL PRIVILEGES ON github_data.* TO 'etl_user'@'%';
+Ports 3307, 27017, 6379, 9092 and 8083 must be free.
 
-CREATE USER 'debezium'@'%' IDENTIFIED BY '<DEBEZIUM_PASSWORD>';
-GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT
-    ON *.* TO 'debezium'@'%';
+```powershell
+docker compose up -d --wait
 ```
+
+The first start creates the database users, including the `debezium` user with the replication privileges it needs.
 
 **3. Initialize the schemas**
 
@@ -94,17 +91,13 @@ GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT
 cd src; $env:PYTHONPATH = "..;."; uv run python main.py; cd ..
 ```
 
-**4. Start Kafka and Debezium**
-
-```powershell
-docker compose up -d kafka connect
-```
-
-Once Kafka Connect is ready, register the connector:
+**4. Register the Debezium connector**
 
 ```powershell
 curl.exe -X PUT -H "Content-Type: application/json" --data "@connect/github-users.json" http://localhost:8083/connectors/github-users/config
 ```
+
+If the connection is refused, Kafka Connect is still starting; try again after a few seconds.
 
 Check the status. Both the connector and its task must be `RUNNING`:
 
@@ -163,11 +156,14 @@ Spark on Windows needs `winutils.exe` and `hadoop.dll` (Hadoop 3.3). Put both fi
 **The job ends with `Failed to delete: ...\Temp\spark-...`**<br>
 Your data is not affected. Windows still holds the jar file when Spark cleans up its temporary folder.
 
+**A changed password in `.env` has no effect**<br>
+MySQL and MongoDB create their users only on the first start, when their volumes are empty. `docker compose down -v` removes the volumes **and all their data**; also delete the `checkpoint/` folder, then repeat the installation from step 2.
+
 **The stream shows no activity after writing**<br>
 It is waiting for new changes in Kafka; it has not frozen.
 
 **Should I delete the `checkpoint/` folder?**<br>
-No. It stores the last position read from Kafka, so the stream can resume from the right place.
+Not unless you also reset Kafka with `docker compose down -v`. It stores the last position read from Kafka, so the stream can resume from the right place.
 
 ## Contributing and support
 
